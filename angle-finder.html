@@ -45,7 +45,7 @@ svg{display:block;width:100%;height:auto;max-height:52vh}
   </div>
 
   <div class="gauge" id="gauge">
-    <svg id="svg" viewBox="0 0 260 440" aria-label="Protractor gauge showing the tilt angle"></svg>
+    <svg id="svg" viewBox="0 0 260 480" aria-label="Protractor gauge showing the tilt angle"></svg>
   </div>
 
   <div class="btns">
@@ -60,7 +60,7 @@ svg{display:block;width:100%;height:auto;max-height:52vh}
 {
 const $=i=>document.getElementById(i);
 const svg=$('svg'),deg=$('deg'),dir=$('dir'),sub=$('sub'),mode=$('mode'),holdB=$('hold'),startB=$('start'),note=$('note');
-const CX=30,CY=220,R=200,NS='http://www.w3.org/2000/svg';
+const CX=30,CY=240,R=200,NS='http://www.w3.org/2000/svg';
 let angle=0,shown=0,held=false,gotSensor=false;
 
 const pt=(a,r)=>[CX+r*Math.cos(a*Math.PI/180),CY-r*Math.sin(a*Math.PI/180)];
@@ -70,12 +70,12 @@ function build(){
   for(let a=-90;a<=90;a+=5){
     const big=a%10===0,[x1,y1]=pt(a,R),[x2,y2]=pt(a,R-(big?18:9));
     s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--soft)" stroke-width="${big?2.5:1.5}"/>`;
-    if(big&&a%30===0){const[tx,ty]=pt(a,R-38);s+=`<text x="${tx}" y="${ty+5}" fill="var(--soft)" font-size="15" font-weight="700" text-anchor="middle">${Math.abs(a)}°</text>`}
+    if(big&&a%30===0){const[tx,ty]=pt(a,R-34);s+=`<text x="${tx}" y="${ty+5}" fill="var(--soft)" font-size="15" font-weight="700" text-anchor="middle">${Math.abs(a)}°</text>`}
   }
   s+=`<path id="fill" fill="var(--acc)" fill-opacity=".18"/>`;
   s+=`<line id="needle" x1="${CX}" y1="${CY}" stroke="var(--acc)" stroke-width="6" stroke-linecap="round"/>`;
   s+=`<circle id="tip" r="11" fill="var(--acc)"/><circle cx="${CX}" cy="${CY}" r="9" fill="var(--ink)"/>`;
-  s+=`<text x="${CX+8}" y="22" fill="var(--soft)" font-size="14" font-weight="700">UP</text><text x="${CX+8}" y="432" fill="var(--soft)" font-size="14" font-weight="700">DOWN</text>`;
+  s+=`<text x="${CX+8}" y="18" fill="var(--soft)" font-size="14" font-weight="700">UP</text><text x="${CX+8}" y="474" fill="var(--soft)" font-size="14" font-weight="700">DOWN</text>`;
   svg.innerHTML=s;
 }
 build();
@@ -83,10 +83,10 @@ const needle=$('needle'),tip=$('tip'),fill=$('fill');
 
 function draw(){
   shown+=(angle-shown)*.25;
-  const a=shown,[x,y]=pt(a,R-24),[ex,ey]=pt(a,R-24),[hx,hy]=pt(0,R-24);
+  const a=shown,[x,y]=pt(a,R-60),[ex,ey]=pt(a,R-60),[hx,hy]=pt(0,R-60);
   needle.setAttribute('x2',x);needle.setAttribute('y2',y);
   tip.setAttribute('cx',x);tip.setAttribute('cy',y);
-  fill.setAttribute('d',`M${CX} ${CY} L${hx} ${hy} A${R-24} ${R-24} 0 0 ${a>0?0:1} ${ex} ${ey} Z`);
+  fill.setAttribute('d',`M${CX} ${CY} L${hx} ${hy} A${R-60} ${R-60} 0 0 ${a>0?0:1} ${ex} ${ey} Z`);
   const n=Math.round(Math.abs(a));
   deg.textContent=n+'°';
   if(n<=1){dir.textContent='LEVEL';sub.textContent='pointing straight ahead'}
@@ -116,8 +116,8 @@ async function start(){
   }catch(_){noSensor()}
 }
 function noSensor(){
-  mode.textContent='Drag mode';startB.textContent='Try sensor again';
-  note.innerHTML='The tilt sensor isn’t reaching this page (Claude’s viewer blocks phone motion). <b>Open the downloaded file in Safari or Chrome</b> for the live meter. Until then, drag on the gauge to try it.';
+  mode.textContent='Sensor off';startB.textContent='Start sensor';
+  note.innerHTML='The tilt sensor didn’t start. Tap <b>Start sensor</b> and choose <b>Allow</b>. Inside the Claude app the sensor is blocked, so open this page in Safari or Chrome. Until then, drag on the gauge to try it.';
 }
 startB.addEventListener('click',start);
 holdB.addEventListener('click',()=>{held=!held;holdB.classList.toggle('on',held);holdB.textContent=held?'Held — tap to release':'Hold'});
@@ -134,7 +134,10 @@ gauge.addEventListener('pointerdown',e=>{if(gotSensor)return;drag=true;gauge.set
 gauge.addEventListener('pointermove',e=>{if(drag)dragAt(e)});
 gauge.addEventListener('pointerup',()=>drag=false);
 
-start();
+if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+  mode.textContent='Tap Start sensor';
+  note.innerHTML='Tap <b>Start sensor</b>, then choose <b>Allow</b> so the page can read your tilt. Then aim the <b>back of your device</b> anywhere: straight ahead is 0°, straight up or down is 90°.';
+}else start();
 }
 </script>
 </body>

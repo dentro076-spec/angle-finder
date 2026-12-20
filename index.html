@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angle finder</title>
+<meta name="claude:search" content="A phone tilt meter that shows the angle you are pointing at, from 0° level to 90° straight up or straight down. Aim the back of the phone anywhere and a big readout and a side-on protractor gauge follow it, with a hold button to freeze the reading. Also called an inclinometer, clinometer or angle level.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0f3b3a,#081f1f);--ink:#f2f5f2;--soft:light-dark(#a9c7c3,#8fb0ab);--acc:#ffd21f;--line:light-dark(#2f6260,#1f4645)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:560px;margin:0 auto;padding:20px 16px 32px;display:grid;gap:16px}
+h1{font-size:22px;margin:0;font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#mode{font-size:13px;color:var(--soft)}
+.read{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+#deg{font-size:clamp(88px,30vw,150px);font-weight:900;line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#dir{font-size:28px;font-weight:900;color:var(--acc);text-align:right;line-height:1}
+#sub{font-size:14px;color:var(--soft);text-align:right}
+.gauge{position:relative;touch-action:none}
+svg{display:block;width:100%;height:auto;max-height:52vh}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btns button{min-height:52px;border-radius:14px;border:2px solid var(--line);background:transparent;color:var(--ink);font-weight:700}
+#hold.on{background:var(--acc);color:#111;border-color:var(--acc)}
+#start{background:var(--acc);color:#111;border-color:var(--acc)}
+.note{font-size:14px;color:var(--soft);margin:0}
+.note b{color:var(--ink)}
+</style>
+<main>
+  <div class="top"><h1>Angle finder</h1><span id="mode">Starting…</span></div>
+
+  <div class="read">
+    <div id="deg">0°</div>
+    <div><div id="dir">LEVEL</div><div id="sub">pointing straight ahead</div></div>
+  </div>
+
+  <div class="gauge" id="gauge">
+    <svg id="svg" viewBox="0 0 260 480" aria-label="Protractor gauge showing the tilt angle"></svg>
+  </div>
+
+  <div class="btns">
+    <button id="start">Start sensor</button>
+    <button id="hold">Hold</button>
+  </div>
+
+  <p class="note" id="note">Aim the <b>back of your phone</b> at anything — the ceiling, the floor, a roof, a ramp. Straight ahead is 0°, straight up or down is 90°.</p>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const svg=$('svg'),deg=$('deg'),dir=$('dir'),sub=$('sub'),mode=$('mode'),holdB=$('hold'),startB=$('start'),note=$('note');
+const CX=30,CY=240,R=200,NS='http://www.w3.org/2000/svg';
+let angle=0,shown=0,held=false,gotSensor=false;
+
+const pt=(a,r)=>[CX+r*Math.cos(a*Math.PI/180),CY-r*Math.sin(a*Math.PI/180)];
+function build(){
+  let s=`<path d="M${pt(90,R)} A${R} ${R} 0 0 1 ${pt(-90,R)}" fill="none" stroke="var(--line)" stroke-width="3"/>`;
+  s+=`<line x1="${CX}" y1="${CY}" x2="${CX+R+18}" y2="${CY}" stroke="var(--line)" stroke-width="2" stroke-dasharray="4 6"/>`;
+  for(let a=-90;a<=90;a+=5){
+    const big=a%10===0,[x1,y1]=pt(a,R),[x2,y2]=pt(a,R-(big?18:9));
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--soft)" stroke-width="${big?2.5:1.5}"/>`;
+    if(big&&a%30===0){const[tx,ty]=pt(a,R-34);s+=`<text x="${tx}" y="${ty+5}" fill="var(--soft)" font-size="15" font-weight="700" text-anchor="middle">${Math.abs(a)}°</text>`}
+  }
+  s+=`<path id="fill" fill="var(--acc)" fill-opacity=".18"/>`;
+  s+=`<line id="needle" x1="${CX}" y1="${CY}" stroke="var(--acc)" stroke-width="6" stroke-linecap="round"/>`;
+  s+=`<circle id="tip" r="11" fill="var(--acc)"/><circle cx="${CX}" cy="${CY}" r="9" fill="var(--ink)"/>`;
+  s+=`<text x="${CX+8}" y="18" fill="var(--soft)" font-size="14" font-weight="700">UP</text><text x="${CX+8}" y="474" fill="var(--soft)" font-size="14" font-weight="700">DOWN</text>`;
+  svg.innerHTML=s;
+}
+build();
+const needle=$('needle'),tip=$('tip'),fill=$('fill');
+
+function draw(){
+  shown+=(angle-shown)*.25;
+  const a=shown,[x,y]=pt(a,R-60),[ex,ey]=pt(a,R-60),[hx,hy]=pt(0,R-60);
+  needle.setAttribute('x2',x);needle.setAttribute('y2',y);
+  tip.setAttribute('cx',x);tip.setAttribute('cy',y);
+  fill.setAttribute('d',`M${CX} ${CY} L${hx} ${hy} A${R-60} ${R-60} 0 0 ${a>0?0:1} ${ex} ${ey} Z`);
+  const n=Math.round(Math.abs(a));
+  deg.textContent=n+'°';
+  if(n<=1){dir.textContent='LEVEL';sub.textContent='pointing straight ahead'}
+  else if(a>0){dir.textContent='UP';sub.textContent=n>=89?'straight up':'above level'}
+  else{dir.textContent='DOWN';sub.textContent=n>=89?'straight down':'below level'}
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+function onOri(e){
+  if(e.beta==null)return;
+  if(!gotSensor){gotSensor=true;mode.textContent='Live sensor';startB.textContent='Sensor on';
+    note.innerHTML='Aim the <b>back of your phone</b> at anything — up, down, sideways, any direction. Straight ahead is 0°, straight up or down is 90°. Tap <b>Hold</b> to freeze the reading.';}
+  if(held)return;
+  const b=e.beta*Math.PI/180,g=(e.gamma||0)*Math.PI/180;
+  const v=Math.max(-1,Math.min(1,-Math.cos(b)*Math.cos(g)));
+  angle=Math.asin(v)*180/Math.PI;
+}
+async function start(){
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission();
+      if(r!=='granted')throw 0;
+    }
+    addEventListener('deviceorientation',onOri);
+    setTimeout(()=>{if(!gotSensor)noSensor()},1500);
+  }catch(_){noSensor()}
+}
+function noSensor(){
+  mode.textContent='Sensor off';startB.textContent='Start sensor';
+  note.innerHTML='The tilt sensor didn’t start. Tap <b>Start sensor</b> and choose <b>Allow</b>. Inside the Claude app the sensor is blocked, so open this page in Safari or Chrome. Until then, drag on the gauge to try it.';
+}
+startB.addEventListener('click',start);
+holdB.addEventListener('click',()=>{held=!held;holdB.classList.toggle('on',held);holdB.textContent=held?'Held — tap to release':'Hold'});
+
+// drag fallback
+const gauge=$('gauge');let drag=false;
+function dragAt(e){
+  const r=svg.getBoundingClientRect(),sx=260/r.width;
+  const x=(e.clientX-r.left)*sx-CX,y=CY-(e.clientY-r.top)*sx;
+  if(held)return;
+  angle=Math.max(-90,Math.min(90,Math.atan2(y,Math.max(x,0.001))*180/Math.PI));
+}
+gauge.addEventListener('pointerdown',e=>{if(gotSensor)return;drag=true;gauge.setPointerCapture(e.pointerId);dragAt(e)});
+gauge.addEventListener('pointermove',e=>{if(drag)dragAt(e)});
+gauge.addEventListener('pointerup',()=>drag=false);
+
+if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+  mode.textContent='Tap Start sensor';
+  note.innerHTML='Tap <b>Start sensor</b>, then choose <b>Allow</b> so the page can read your tilt. Then aim the <b>back of your device</b> anywhere: straight ahead is 0°, straight up or down is 90°.';
+}else start();
+}
+</script>
+</body>
+</html>
