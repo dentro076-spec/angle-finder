@@ -61,7 +61,7 @@ svg{display:block;width:100%;height:auto;max-height:52vh}
 const $=i=>document.getElementById(i);
 const svg=$('svg'),deg=$('deg'),dir=$('dir'),sub=$('sub'),mode=$('mode'),holdB=$('hold'),startB=$('start'),note=$('note');
 const CX=30,CY=240,R=200,NS='http://www.w3.org/2000/svg';
-let angle=0,shown=0,held=false,gotSensor=false;
+let angle=0,shown=0,held=false,gotSensor=false,on=false;
 
 const pt=(a,r)=>[CX+r*Math.cos(a*Math.PI/180),CY-r*Math.sin(a*Math.PI/180)];
 function build(){
@@ -98,7 +98,7 @@ requestAnimationFrame(draw);
 
 function onOri(e){
   if(e.beta==null)return;
-  if(!gotSensor){gotSensor=true;mode.textContent='Live sensor';startB.textContent='Sensor on';
+  if(!gotSensor){gotSensor=true;mode.textContent='Live sensor';startB.textContent='Stop sensor';
     note.innerHTML='Aim the <b>back of your phone</b> at anything — up, down, sideways, any direction. Straight ahead is 0°, straight up or down is 90°. Tap <b>Hold</b> to freeze the reading.';}
   if(held)return;
   const b=e.beta*Math.PI/180,g=(e.gamma||0)*Math.PI/180;
@@ -111,15 +111,21 @@ async function start(){
       const r=await DeviceOrientationEvent.requestPermission();
       if(r!=='granted')throw 0;
     }
-    addEventListener('deviceorientation',onOri);
+    addEventListener('deviceorientation',onOri);on=true;
     setTimeout(()=>{if(!gotSensor)noSensor()},1500);
   }catch(_){noSensor()}
 }
 function noSensor(){
+  removeEventListener('deviceorientation',onOri);on=false;
   mode.textContent='Sensor off';startB.textContent='Start sensor';
   note.innerHTML='The tilt sensor didn’t start. Tap <b>Start sensor</b> and choose <b>Allow</b>. Inside the Claude app the sensor is blocked, so open this page in Safari or Chrome. Until then, drag on the gauge to try it.';
 }
-startB.addEventListener('click',start);
+function stop(){
+  removeEventListener('deviceorientation',onOri);on=false;gotSensor=false;
+  mode.textContent='Sensor off';startB.textContent='Start sensor';
+  note.innerHTML='Sensor stopped. The last reading stays on screen. Tap <b>Start sensor</b> to measure again, or drag on the gauge.';
+}
+startB.addEventListener('click',()=>on?stop():start());
 holdB.addEventListener('click',()=>{held=!held;holdB.classList.toggle('on',held);holdB.textContent=held?'Held — tap to release':'Hold'});
 
 // drag fallback
